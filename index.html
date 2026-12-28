@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>PorterPuzzle</title>
+<style>
+  body { font: 20px/1.5 system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14213d; color: #fff; text-align: center; }
+  main { padding: 24px; max-width: 28em; }
+  button { font: inherit; font-weight: 700; padding: 10px 24px; border: 0; border-radius: 10px; background: #fcb62f; color: #14213d; cursor: pointer; }
+</style>
+</head>
+<body>
+<main><h1>PorterPuzzle</h1><p id="say" role="status">Opening…</p><button id="again" hidden>Try again</button></main>
+<script>
+// Sends people to whichever server is up. #/a/CODE goes to /a/CODE on that server.
+const MAIN = 'https://porter-puzzle.duckdns.org';
+const SPARE = 'https://pihole.tail58a599.ts.net'; // the Raspberry Pi
+const say = document.getElementById('say');
+const again = document.getElementById('again');
+
+async function health(base, wait) {
+  if (!base) return null;
+  try {
+    const response = await fetch(base + '/api/health', { cache: 'no-store', signal: AbortSignal.timeout(wait) });
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+
+async function open() {
+  again.hidden = true;
+  say.textContent = 'Opening…';
+  // Only a plain path on our own servers. "//other.site" would leave them.
+  const wanted = location.hash.slice(1);
+  const path = /^\/(?![/\\])/.test(wanted) ? wanted : '/';
+  // Once the spare has taken over it holds the newest answers, so it wins even if the main one is back.
+  const [spare, main] = await Promise.all([health(SPARE, 2500), health(MAIN, 8000)]);
+  const base = spare?.spare === 'active' ? SPARE : main?.ok ? MAIN : '';
+  if (base) { location.replace(base + path); return; }
+  say.textContent = 'PorterPuzzle is not answering right now. Wait a few minutes, then try again.';
+  again.hidden = false;
+}
+again.addEventListener('click', open);
+addEventListener('hashchange', open);
+open();
+</script>
+</body>
+</html>
